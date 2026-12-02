@@ -1,3 +1,6 @@
+const indirizzoEventi = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQSdaTMTJ-GuLv5hRVj0P4ozYi6RpATdc3JVMSaDbR38lmZi78mH0x0TUM3tTn1kmUpBmi08YfYF743/pub?gid=572317556&single=true&output=csv";
+const indirizzoSedi = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQSdaTMTJ-GuLv5hRVj0P4ozYi6RpATdc3JVMSaDbR38lmZi78mH0x0TUM3tTn1kmUpBmi08YfYF743/pub?gid=1386329712&single=true&output=csv";
+
 const statoProgramma = document.querySelector("#programma-stato");
 const grigliaEventi = document.querySelector("#event-grid");
 
@@ -40,6 +43,7 @@ function creaScheda(evento, sedi) {
   aggiungiTesto(corpo, "h3", evento.titolo);
   aggiungiTesto(corpo, "p", evento.descrizione);
 
+  // Nel CSV gli ID sono testo: confrontiamo stringhe con stringhe.
   const sede = sedi.find((elemento) => elemento.id === evento.sede_id);
   const nomeSede = sede ? sede.nome : "Sede da definire";
   const luogo = document.createElement("p");
@@ -54,20 +58,31 @@ function creaScheda(evento, sedi) {
   return scheda;
 }
 
+async function leggiCSV(indirizzo) {
+  const risposta = await fetch(indirizzo);
+
+  if (!risposta.ok) {
+    throw new Error("Richiesta CSV non riuscita.");
+  }
+
+  const testo = await risposta.text();
+  const risultato = Papa.parse(testo, {
+    header: true,
+    skipEmptyLines: true
+  });
+
+  if (risultato.errors.length > 0) {
+    throw new Error("Il CSV non è stato interpretato correttamente.");
+  }
+
+  return risultato.data;
+}
+
 async function caricaProgramma() {
   try {
-    const [rispostaEventi, rispostaSedi] = await Promise.all([
-      fetch("dati/eventi.json"),
-      fetch("dati/sedi.json")
-    ]);
-
-    if (!rispostaEventi.ok || !rispostaSedi.ok) {
-      throw new Error("Non è stato possibile caricare i file dei dati.");
-    }
-
     const [eventi, sedi] = await Promise.all([
-      rispostaEventi.json(),
-      rispostaSedi.json()
+      leggiCSV(indirizzoEventi),
+      leggiCSV(indirizzoSedi)
     ]);
 
     if (eventi.length === 0) {
