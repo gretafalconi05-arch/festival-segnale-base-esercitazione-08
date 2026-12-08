@@ -1,5 +1,7 @@
-const indirizzoEventi = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQSdaTMTJ-GuLv5hRVj0P4ozYi6RpATdc3JVMSaDbR38lmZi78mH0x0TUM3tTn1kmUpBmi08YfYF743/pub?gid=572317556&single=true&output=csv";
-const indirizzoSedi = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQSdaTMTJ-GuLv5hRVj0P4ozYi6RpATdc3JVMSaDbR38lmZi78mH0x0TUM3tTn1kmUpBmi08YfYF743/pub?gid=1386329712&single=true&output=csv";
+const SUPABASE_URL = "https://tcppvngqgrointlvjsgs.supabase.co";
+const SUPABASE_KEY = "sb_publishable_OKW7LfgieVypIEA1lCZZOA_D59W1WDQ";
+
+const database = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const statoProgramma = document.querySelector("#programma-stato");
 const grigliaEventi = document.querySelector("#event-grid");
@@ -43,7 +45,7 @@ function creaScheda(evento, sedi) {
   aggiungiTesto(corpo, "h3", evento.titolo);
   aggiungiTesto(corpo, "p", evento.descrizione);
 
-  // Nel CSV gli ID sono testo: confrontiamo stringhe con stringhe.
+  // Su Supabase id e sede_id arrivano come numeri (int8).
   const sede = sedi.find((elemento) => elemento.id === evento.sede_id);
   const nomeSede = sede ? sede.nome : "Sede da definire";
   const luogo = document.createElement("p");
@@ -58,32 +60,23 @@ function creaScheda(evento, sedi) {
   return scheda;
 }
 
-async function leggiCSV(indirizzo) {
-  const risposta = await fetch(indirizzo);
-
-  if (!risposta.ok) {
-    throw new Error("Richiesta CSV non riuscita.");
-  }
-
-  const testo = await risposta.text();
-  const risultato = Papa.parse(testo, {
-    header: true,
-    skipEmptyLines: true
-  });
-
-  if (risultato.errors.length > 0) {
-    throw new Error("Il CSV non è stato interpretato correttamente.");
-  }
-
-  return risultato.data;
-}
-
 async function caricaProgramma() {
   try {
-    const [eventi, sedi] = await Promise.all([
-      leggiCSV(indirizzoEventi),
-      leggiCSV(indirizzoSedi)
+    const [rispostaEventi, rispostaSedi] = await Promise.all([
+      database.from("eventi").select("*").order("id"),
+      database.from("sedi").select("*").order("id")
     ]);
+
+    if (rispostaEventi.error) {
+      throw rispostaEventi.error;
+    }
+
+    if (rispostaSedi.error) {
+      throw rispostaSedi.error;
+    }
+
+    const eventi = rispostaEventi.data;
+    const sedi = rispostaSedi.data;
 
     if (eventi.length === 0) {
       statoProgramma.textContent = "Nessun evento in programma.";
